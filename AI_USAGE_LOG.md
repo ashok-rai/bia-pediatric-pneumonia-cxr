@@ -1,6 +1,6 @@
 # AI Usage Log
 
-**Project:** Pediatric Pneumonia Detection in Chest X-rays · **Author:** Ashok Rai · **Last updated:** 27.11.2026
+**Project:** Pediatric Pneumonia Detection in Chest X-rays · **Author:** Ashok Rai · **Last updated:** 29.11.2026
 **Tools:** ChatGPT (OpenAI), GitHub Copilot, Devin AI (Cognition)
 
 ## Rules I followed
@@ -26,4 +26,4 @@
 | 21.11.2026 | ChatGPT | Concepts | Explained calibration (ECE), bootstrap CI, test-set peeking | Matched outputs; added honest notes in report section 5 |
 | 24.11.2026 | Devin AI | Review | Audited the repository against the professor's checkpoint (paths, `requirements.txt`, data table, report section 7) | Verified each finding by opening the files |
 | 24.11.2026–26.11.2026 | ChatGPT, GitHub Copilot, Devin AI | Code, debug | Notebooks 01–04 after the feedback: split by child, baselines + GLCM, frozen vs. fine-tuned ResNet-18 chosen on validation, final test evaluation with masking test | Asserts in 01 (0 shared children, 170 children / 457 images dropped); 04 reproduces 03's probabilities (max difference 0.00005) |
-| 27.11.2026 | Devin AI | Code, writing | Precision/recall in 04, permutation importance for the forest in 02, data table and example figure in 01; updated report and README to the new results | Re-ran 01, 02, 04; split file checksum unchanged; every report number matched to a `results/own/` file; licence checked on the Mendeley page |
+| 27.11.2026–29.11.2026 | Devin AI | Final Review, Code, writing | Precision/recall in 04, permutation importance for the forest in 02, data table and example figure in 01; updated report and README to the new results | Re-ran 01, 02, 04; split file checksum unchanged; every report number matched to a `results/own/` file; licence checked on the Mendeley page |

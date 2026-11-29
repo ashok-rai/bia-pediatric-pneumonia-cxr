@@ -1,13 +1,13 @@
 # Pediatric Pneumonia Detection in Chest X-rays
 
 **Biomedical Image Analysis · M.Sc. Applied Data Science and AI · SRH University Munich · Winter semester 2026/27**
-**Author(s):** Ashok Rai · **Repository:** https://github.com/ashok-rai/bia-pediatric-pneumonia-cxr · **Date:** 29.11.2026
+**Author(s):** Ashok Rai · **Repository:** https://github.com/ashok-rai/bia-pediatric-pneumonia-cxr · **Date:** 29.11.2026 
 
 ---
 
 ## Abstract
 
-I asked whether an ImageNet-pretrained CNN can tell pneumonia from normal in pediatric chest X-rays (Kermany et al., 2018), as a triage aid. After the first checkpoint I split the data **by child**: 457 training images of 170 children who also appear in the test set were dropped, and validation was split by child. The model and its threshold were chosen **on validation only**, then measured once on the 624 official test images. The final model, a fine-tuned ResNet-18 at threshold 0.996, found 380 of 390 pneumonias (97.4 %, 95 % CI 95.7–98.9 %) and 172 of 234 normals (73.5 %), with 86.0 % precision, 88.5 % accuracy and AUC 0.943 (CI 0.922–0.961), against a floor of 62.5 % (always "pneumonia"). The split by child lowered the frozen network from 85.6 % to 83.2 % accuracy (same recipe). Its probabilities are over-confident (calibration error 0.226). The model is a research result, not a triage tool.
+I asked whether an ImageNet-pretrained CNN can tell pneumonia from normal in pediatric chest X-rays (Kermany et al., 2018), as a triage aid. After the first checkpoint I split the data **by child**: 457 training images of 170 children who also appear in the test set were dropped, and validation was split by child. The model and its threshold were chosen **on validation only**, then measured once on the 624 official test images. The final model, a fine-tuned ResNet-18 at threshold 0.996, found 380 of 390 pneumonias (97.4 %, 95 % CI 95.7–98.9 %) and 172 of 234 normals (73.5 %), with 86.0 % precision, 88.5 % accuracy and AUC 0.943 (CI 0.922–0.961), against a floor of 62.5 % (always "pneumonia"). This advantage comes from the threshold, not from better ranking: the frozen network has the higher test AUC (0.954; difference +0.011, CI −0.006 to +0.028), and at threshold 0.5 the fine-tuned model finds only 94 of 234 normals. The threshold 0.996 rests on little information, because on validation (AUC 0.999) the model makes almost no mistakes. The split by child lowered the frozen network from 85.6 % to 83.2 % accuracy (same recipe). Its probabilities are over-confident (calibration error 0.226). The model is a research result, not a triage tool.
 
 ## 1 · The biomedical problem (15 %, with section 2)
 
@@ -43,7 +43,7 @@ Data table as written by the notebook: `results/own/01_data_table.md`. Typical i
   - (A) frozen body with a new linear layer at 128 px; Adam 1e-3, batch 64, 10 epochs; 3 seeds.
   - (B) fully fine-tuned at 224 px; Adam 1e-4, batch 32, up to 8 epochs, keeping the epoch with the best validation AUC; 1 seed.
   - (C) like B with light augmentation (no horizontal flip); 3 seeds.
-- **How the final model was chosen (validation only):** The final configuration is the one with the highest **mean validation AUC**: B with 0.999 (A 0.994, C 0.871). The threshold is the highest value that keeps **validation** sensitivity ≥ 95 % (B: 0.996). Notebook 03 prints test numbers, but they play no role in the choice. Notebook 04 reloads the saved checkpoint and looks at the test set once. The old "plain vs. balanced" choice, which I made on test, no longer exists: every configuration uses the class-weighted loss.
+- **How the final model was chosen (validation only):** The final configuration is the one with the highest **mean validation AUC**: B with 0.999 (A 0.994, C 0.871). The threshold is the highest value that keeps **validation** sensitivity ≥ 95 % (B: 0.996). For B this threshold is set by the lowest-scored 26–27 of 535 validation pneumonias (section 5, "What the threshold does"). Notebook 03 prints test numbers, but they play no role in the choice. Notebook 04 reloads the saved checkpoint and looks at the test set once. The old "plain vs. balanced" choice, which I made on test, no longer exists: every configuration uses the class-weighted loss.
 - **Comparisons:** All models on the same 624 test images, plus a before/after comparison of the same recipes on the image split and on the split by child.
 
 ## 4 · Implementation and reproducibility (25 %)
@@ -51,7 +51,8 @@ Data table as written by the notebook: `results/own/01_data_table.md`. Typical i
 - **Run it:** four notebooks, in order: `01_patient_split_audit` → `02_baselines` → `03_cnn_finetune` → `04_evaluation_shortcuts`. Each one downloads the data if missing and reads the files the previous one wrote. Versions are in `requirements.txt`: numpy 2.4.6, torch 2.14.1, torchvision 0.29.1, scikit-learn 1.6.1, scikit-image 0.26.0, plus matplotlib, Pillow, requests.
 - **Seeds, hardware, training time:** Split seed 0; random forest random_state 0; frozen head seeds 0, 1, 2 (1 s per run); fine-tuned B seed 0 (153 s per run on a Google Colab Tesla T4). Notebooks 01, 02 and 04 ran locally (Apple MPS). MPS and CUDA are not bit-exact; when notebook 04 reloads the checkpoint, its probabilities differ from notebook 03's by at most 0.00005.
 - **Where the results come from:** Every number and figure is a notebook output in `results/own/`. The checkpoint `data/models/03_final.pt` is too large for git; re-run notebook 03 to create it.
-- **The "before" run:** the template notebook and its outputs are kept in git history at commit `de4a0e1`.
+- **The "before" run:** the template notebook (leaky split by image) and its outputs are in `before_split/`; notebooks 01–04 do not use them.
+- **Full-precision probabilities:** `03_probs.csv` rounds to 4 decimals, so many of B's probabilities tie at 1.0000; notebook 04 recomputes them from the checkpoint and saves logits in `04_probs.csv`.
 
 ## 5 · Evaluation, validation and critical analysis (15 %)
 
@@ -76,14 +77,31 @@ The network lost 2.4 points of accuracy and 18 normals. For the forest, the leak
 
 CIs: 2,000 bootstrap test sets (`04_bootstrap.png`). The GLCM forest was weaker (AUC 0.846) and did not improve the template features (`02_baselines.md`).
 
+**Comparison with the paper:** Kermany et al. report higher specificity (90.1 %) with a larger model (InceptionV3); their split is the official one, which shares 170 children between train and test, so the numbers are not directly comparable.
+
+**What the threshold does** (`results/own/04_threshold.md`, `04_threshold.png`; a sensitivity analysis on the same test set, not a new choice):
+
+| Model @ threshold | Validation: pneumonias / normals found | Test: pneumonias / normals found | Test precision | Val AUC | Test AUC |
+|---|---|---|---|---|---|
+| frozen (A) @ 0.5 | 522/535 · 187/197 | 384/390 · 135/234 | 79.5 % | 0.994 | 0.954 |
+| frozen (A) @ 0.700 (val) | 509/535 · 190/197 | 379/390 · 156/234 | 82.9 % | 0.994 | 0.954 |
+| fine-tuned (B) @ 0.5 | 534/535 · 189/197 | 390/390 · 94/234 | 73.6 % | 0.999 | 0.943 |
+| fine-tuned (B) @ 0.996 (val) | 509/535 · 196/197 | 380/390 · 172/234 | 86.0 % | 0.999 | 0.943 |
+
+- **Ranking:** the frozen model ranks the test images at least as well: AUC(A) − AUC(B) = +0.011 (paired bootstrap, 95 % CI −0.006 to +0.028).
+- **B is better only at its threshold.** At 0.5 it calls almost everything pneumonia (94/234 normals found).
+- **The threshold rests on very little information.** On validation, 26 of 535 pneumonias lie below 0.996 and 1 of 197 normals lies above it; the 26th and 27th lowest pneumonia scores are 0.9952 and 0.9960, so one image sets the threshold. 67 % of validation scores are above 0.999.
+- **How stable it is:** re-choosing the threshold on 2,000 bootstrap validation sets gives 0.992–0.998 (95 % range). On test, that range means 161–180 of 234 normals found (380–382/390 pneumonias).
+- **Why I keep B:** it was chosen on validation before I looked at test. Switching to A because of its test AUC would be choosing on test.
+
 - **Metrics that fit the task:** Sensitivity matters most, since missing pneumonia is the worst error. On its own it misleads (the floor reaches 100 %), so I report specificity and precision next to it, plus AUC, which does not depend on the threshold.
 - **Worst cases (`04_worst.png`):** The 8 most confident mistakes are all normal children called pneumonia.
 - **Calibration (`04_calibration.png`):** ECE 0.226. Temperature scaling fitted on validation (T = 1.49) only reaches 0.222. The model is over-confident.
 - **Shortcut test (`04_masking.md`):** Masking the outer 15 % of the image lowers AUC from 0.943 to 0.924. The border **alone** still gives AUC 0.762, so the edges carry some label information, but most of the decision comes from the lung field.
-- **What the forest uses (`02_perm_importance.png`):** Shuffling single features on test (permutation importance) shows the forest relies mostly on the 8 × 8 thumbnail (AUC-drop mass 0.027) rather than the histogram (0.002); the most important features are the brightest histogram bin and pixels in the bottom row of the thumbnail.
-- **Ceiling:** Kermany et al. report higher specificity (90.1 %) with a larger model (InceptionV3); their split is the official one, which shares 170 children between train and test.
+- **What the forest uses (`02_perm_importance.png`):** Shuffling single features on validation (permutation importance) shows the forest relies mostly on the 8 × 8 thumbnail (AUC-drop mass 0.028) rather than the histogram (0.009); no single feature dominates (each of the top 5 drops AUC by about 0.002).
+- **Ceiling:** not reported (Kermany et al. give no agreement number between the two graders).
 - **Limitations:**
-  - Validation is easier than test (val AUC 0.999 vs. test 0.943), so the threshold chosen on validation may not carry over.
+  - Validation is easier than test (val AUC 0.999 vs. test 0.943), so the threshold chosen on validation may not carry over; its bootstrap range (0.992–0.998) moves test specificity between 161 and 180 of 234.
   - B has one seed only.
   - Config C was invalid: I applied ColorJitter after normalisation, which clipped the inputs, so C is excluded.
   - One hospital, children aged 1–5, internal test only.
@@ -101,12 +119,12 @@ I used ChatGPT for planning the workplan, explaining concepts (transfer learning
 
 ## 8 · Conclusion (documentation and communication, 5 %)
 
-A fine-tuned ResNet-18, chosen on validation after splitting by child, finds 97.4 % of pneumonias and 73.5 % of normals on the untouched test set; the split by child cost the frozen network 2.4 points. This is promising, but not ready for triage. Next steps:
+A fine-tuned ResNet-18, chosen on validation after splitting by child, finds 97.4 % of pneumonias and 73.5 % of normals on the untouched test set at a threshold chosen on validation; its ranking (AUC) is not better than the frozen model's; the split by child cost the frozen network 2.4 points. This is promising, but not ready for triage. Next steps:
 
 1. Train B with more seeds (only seed 0 so far).
 2. Fix the augmentation order (augment, then normalise) and re-run C.
 3. Test on an external data set from another hospital.
-4. Improve calibration beyond temperature scaling.
+4. Improve calibration beyond temperature scaling, and choose the threshold on a larger validation set that is as hard as test.
 5. Crop or segment the lungs before classification, to remove the border signal.
 
 ## References

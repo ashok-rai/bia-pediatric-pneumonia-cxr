@@ -33,7 +33,7 @@ Two expert physicians graded the images after a quality check removed unreadable
 1. **Several images per child?** Yes, and the official split was not by child: 170 children were in both train and test. **Fixed:** their 457 training images were dropped, and validation is split by child, so 0 children are shared between any two splits (`01_overlap.md`).
 2. **Copies?** 0 near-twins between splits (mean pixel difference < 0.03 at 64 × 64).
 3. **Means and augmentation after the split?** Normalisation uses the fixed ImageNet mean/std; augmentation (config C) only on training batches.
-4. **Epochs and thresholds on validation only?** **Fixed:** the best epoch, the configuration and the threshold are all chosen on validation; the test set is used once, in notebook 04.
+4. **Epochs and thresholds on validation only?** **Fixed:** the best epoch, the configuration and the threshold are all chosen on validation; the test set is used once, in notebook 04. What the threshold does: `04_threshold.md`.
 5. **Anything that gives the label away?** "R" markers, corner text and tubes are visible, and file names differ per class. Masking the image border lowers AUC from 0.943 to 0.924; the border alone gives 0.762 (`04_masking.md`).
 
 ## 6 · Progress: one turn of the cycle
@@ -49,6 +49,7 @@ Two expert physicians graded the images after a quality check removed unreadable
 ## 7 · How to run it  *(report section 4)*
 
 - **Environment:** Python 3.11, versions in `requirements.txt`. Notebook 03 was trained on Google Colab (Tesla T4); 01, 02 and 04 ran locally. Each notebook downloads the data if it is missing.
+- **The "before" run:** `before_split/` holds the "before" run (template notebook `BIA_W6_Project_Latest.ipynb` and its `results/`) with the leaky split by image; notebooks 01–04 do not use it.
 - **Order:** `notebooks/01_patient_split_audit` → `02_baselines` → `03_cnn_finetune` → `04_evaluation_shortcuts`. Notebook 04 needs the checkpoint `data/models/03_final.pt` from notebook 03 (not in git, too large).
 - **Which file feeds which report section** (all in `results/own/`, plus `splits/patient_split.csv`):
 
@@ -57,7 +58,7 @@ Two expert physicians graded the images after a quality check removed unreadable
 | 01 | `01_data_table.md`, `01_examples.png`, `01_counts.csv`, `01_overlap.md`, `01_patients_per_id.png`, `splits/patient_split.csv` | 2 · data |
 | 02 | `02_baselines.md`, `02_roc.png`, `02_perm_importance.png`, `02_probs.csv` | 5 · baselines, before/after |
 | 03 | `03_models.md`, `03_curves.png`, `03_final_choice.json`, `03_probs.csv` | 3 · design, 5 · results |
-| 04 | `04_final_table.md`, `04_confusion.png`, `04_roc.png`, `04_bootstrap.png`, `04_calibration.png`, `04_worst.png`, `04_masking.md`, `04_masking.png` | 5 · results |
+| 04 | `04_final_table.md`, `04_confusion.png`, `04_roc.png`, `04_bootstrap.png`, `04_calibration.png`, `04_worst.png`, `04_masking.md`, `04_masking.png`, `04_threshold.md`, `04_threshold.png`, `04_probs.csv` | 5 · results |
 | 04 | `04_gradcam.png`, `04_sanity.png` | 6 · explainability |
 | 04 | `04_summary.md` | abstract |
 
