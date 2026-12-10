@@ -1,71 +1,61 @@
-# Pneumonia or normal? Classifying pediatric chest X-rays (Kermany et al., 2018)
+# Pediatric pneumonia classification from chest X-rays
 
-**Biomedical Image Analysis · M.Sc. Applied Data Science and AI · SRH University Munich · WS 2026/27**
-**Author:** Ashok Rai · **Last updated:** 29.11.2026 · **Report:** [report.md](report.md)
+**Ashok Rai** · Biomedical Image Analysis · M.Sc. Applied Data Science & AI · SRH University Munich
 
----
+I found **170 patient IDs in both the official training and test sets**. I removed 457 training images, split the remaining development data by patient, and compared random forests with pretrained ResNet-18 models on the original 624 test images.
 
-## 1 · My question in one sentence  *(report section 1)*
+The selected model correctly classified **380 of 390 pneumonia images** and **172 of 234 normal images**. That left 10 missed pneumonia images and 62 false positives. This single-center study is for research only.
 
-Can a CNN pretrained on ImageNet tell pneumonia from normal in pediatric chest X-rays reliably enough to help a doctor triage cases where radiologists are scarce?
+[Patient audit](results/own/01_overlap.md) · [Results](results/own/04_final_table.md) · [Threshold analysis](results/own/04_threshold.md) · [Full report](report.md)
 
-## 2 · Five lines  *(report sections 1–3)*
+## Test results
 
-| | |
-|---|---|
-| **Question** | Pneumonia vs. normal on pediatric chest X-rays, as a triage aid |
-| **Images** | Kermany et al. 2018, `ChestXRay2017.zip`, Mendeley Data V2 (doi:10.17632/rscbjbr9sj.2, CC BY 4.0), downloaded 19.11.2026: 5,856 JPEGs |
-| **Labels** | NORMAL / PNEUMONIA, graded by two expert physicians, evaluation set checked by a third |
-| **Metric** | Sensitivity (missing pneumonia is the worst error), with specificity, precision and ROC-AUC; accuracy to compare with the paper (92.8 % acc., 93.2 % sens., 90.1 % spec., AUC 0.968) |
-| **Baseline** | Floor: always "pneumonia" = 62.5 % test accuracy. Classical: random forest on histogram + 8×8 thumbnail, and on GLCM texture |
+| Model | Sensitivity | Specificity | Accuracy | ROC AUC |
+|---|---:|---:|---:|---:|
+| Always predict pneumonia | 100% | 0% | 62.5% | 0.500 |
+| Random forest on histograms and 8×8 thumbnails | 96.9% | 67.5% | 85.9% | 0.927 |
+| Frozen ResNet-18 | 97.2% | 66.7% | 85.7% | **0.954** |
+| Fine-tuned ResNet-18 (selected) | **97.4%** | **73.5%** | **88.5%** | 0.943 |
 
-## 3 · Flat images or stacks?  *(report section 2)*
+I selected the CNN configuration by mean validation ROC AUC, then chose the highest threshold that kept validation sensitivity at or above 95%. The selected model achieved **86.0% precision** and a test ROC AUC of **0.943** (95% bootstrap CI 0.922–0.961).
 
-- **2D or 3D:** 2D, one frontal (anterior-posterior) chest X-ray per JPEG
-- **Pixel size:** not reported (no DICOM header; image sizes vary)
+### What changed when I moved the threshold?
 
-## 4 · Who made the labels?  *(report section 2)*
+At 0.5, the fine-tuned model flagged all 390 pneumonia images and 140 normal images. At the validation-selected threshold of approximately 0.996, it produced **78 fewer false positives** and **10 additional false negatives**.
 
-Two expert physicians graded the images after a quality check removed unreadable scans; a third expert checked the evaluation set. Patients were children aged 1–5 at Guangzhou Women and Children's Medical Center. The label is the diagnosis from the X-ray, not confirmed by a lab test.
+The frozen model ranked images slightly better on the test set. The paired bootstrap interval for the AUC difference included zero (+0.011, 95% CI −0.006 to +0.028). The higher accuracy of the fine-tuned model at the selected threshold therefore gives limited evidence about which model ranks images better.
 
-## 5 · Leakage check  *(report sections 2 and 5)*
+## Data quality and limitations
 
-1. **Several images per child?** Yes, and the official split was not by child: 170 children were in both train and test. **Fixed:** their 457 training images were dropped, and validation is split by child, so 0 children are shared between any two splits (`01_overlap.md`).
-2. **Copies?** 0 near-twins between splits (mean pixel difference < 0.03 at 64 × 64).
-3. **Means and augmentation after the split?** Normalisation uses the fixed ImageNet mean/std; augmentation (config C) only on training batches.
-4. **Epochs and thresholds on validation only?** **Fixed:** the best epoch, the configuration and the threshold are all chosen on validation; the test set is used once, in notebook 04. What the threshold does: `04_threshold.md`.
-5. **Anything that gives the label away?** "R" markers, corner text and tubes are visible, and file names differ per class. Masking the image border lowers AUC from 0.943 to 0.924; the border alone gives 0.762 (`04_masking.md`).
+- **Patient overlap.** I inferred patient IDs from filenames in the [Kermany et al. dataset](https://doi.org/10.17632/rscbjbr9sj.2) (Mendeley Data V2, CC BY 4.0). Of 5,856 images, 4,043 went to training, 732 to validation and 624 to testing. The [split manifest](splits/patient_split.csv) also records the 457 exclusions. No inferred ID appears in more than one retained split.
+- **Image shortcuts.** With only the borders visible, the model still achieved 0.762 AUC. [Masking the outer 15%](results/own/04_masking.md) reduced AUC to 0.924. These results warrant further investigation into which visual cues the model uses.
+- **Generalization.** The images came from one hospital and children aged 1–5. Validation AUC reached 0.999, but the model was overconfident on test images. The threshold needs independent evaluation before any clinical use.
 
-## 6 · Progress: one turn of the cycle
+## Reproduce the analysis
 
-- [x] 0 · Question 
-- [x] 1 · Load 
-- [x] 2 · Look (20 images) 
-- [x] 3 · Count + floor 
-- [x] 4 · Check (split by child) 
-- [x] 5 · Data table 
-- [x] 6 · Network next to floor and baseline
+To review the numbers without training, open the [saved predictions](results/own/04_probs.csv). Filter to `split=test`, use `logit_diff_B` for ROC AUC and compare `p_B` with the full [saved threshold](results/own/03_final_choice.json) for classification.
 
-## 7 · How to run it  *(report section 4)*
+For a local run with Python 3.11 on macOS or Linux, start from a fresh clone. Rerunning notebooks writes to `results/own/`.
 
-- **Environment:** Python 3.11, versions in `requirements.txt`. Notebook 03 was trained on Google Colab (Tesla T4); 01, 02 and 04 ran locally. Each notebook downloads the data if it is missing.
-- **The "before" run:** `before_split/` holds the "before" run (template notebook `BIA_W6_Project_Latest.ipynb` and its `results/`) with the leaky split by image; notebooks 01–04 do not use it.
-- **Order:** `notebooks/01_patient_split_audit` → `02_baselines` → `03_cnn_finetune` → `04_evaluation_shortcuts`. Notebook 04 needs the checkpoint `data/models/03_final.pt` from notebook 03 (not in git, too large).
-- **Which file feeds which report section** (all in `results/own/`, plus `splits/patient_split.csv`):
+```bash
+git clone https://github.com/ashok-rai/bia-pediatric-pneumonia-cxr.git
+cd bia-pediatric-pneumonia-cxr
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt jupyterlab
+python -m jupyterlab
+```
 
-| Notebook | Files | Report section |
-|---|---|---|
-| 01 | `01_data_table.md`, `01_examples.png`, `01_counts.csv`, `01_overlap.md`, `01_patients_per_id.png`, `splits/patient_split.csv` | 2 · data |
-| 02 | `02_baselines.md`, `02_roc.png`, `02_perm_importance.png`, `02_probs.csv` | 5 · baselines, before/after |
-| 03 | `03_models.md`, `03_curves.png`, `03_final_choice.json`, `03_probs.csv` | 3 · design, 5 · results |
-| 04 | `04_final_table.md`, `04_confusion.png`, `04_roc.png`, `04_bootstrap.png`, `04_calibration.png`, `04_worst.png`, `04_masking.md`, `04_masking.png`, `04_threshold.md`, `04_threshold.png`, `04_probs.csv` | 5 · results |
-| 04 | `04_gradcam.png`, `04_sanity.png` | 6 · explainability |
-| 04 | `04_summary.md` | abstract |
+Run the notebooks in order. They download the dataset if needed.
 
-## 8 · Shared with my Deep Learning project?
+1. [Audit patient IDs](notebooks/01_patient_split_audit.ipynb) and generate the split manifest.
+2. [Train random forests](notebooks/02_baselines.ipynb) on intensity, thumbnail and texture features.
+3. [Train ResNet-18 variants](notebooks/03_cnn_finetune.ipynb) and save the selected checkpoint, threshold and predictions.
+4. [Evaluate the checkpoint](notebooks/04_evaluation_shortcuts.ipynb) with bootstrap intervals, calibration plots, Grad-CAM sanity checks and border masking.
 
-No. My Deep Learning project is a different one (Project 6, Kim CNN).
+I ran notebook 03 on a Google Colab Tesla T4 and the others locally. The checkpoint is excluded from Git. If using Colab, extract `nb03_outputs.zip` into the repository root before running 04 so that `data/models/03_final.pt` and the matching results are available together.
 
-## 9 · Use of AI tools  *(report section 7)*
+The archived `before_split/` experiment documents the original image-level split. The comparison above uses only the corrected splits.
 
-Dated log: [AI_USAGE_LOG.md](AI_USAGE_LOG.md).
+[Environment](requirements.txt) · [AI usage log](AI_USAGE_LOG.md)
+
